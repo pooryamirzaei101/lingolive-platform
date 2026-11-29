@@ -329,7 +329,17 @@ export function TranscriptEditor({
       if(pasted.some((row,index)=>Math.abs(row.start-rows[index].start)>.06))throw Error("Translation timestamps must match the English transcript timestamps.");
       setRows(rows.map((row,index)=>({...row,translations:{...row.translations,[lang]:pasted[index].text}})));
       setMessage(`${pasted.length} ${translationLanguages[lang]} passages imported. Review them, then save the transcript.`);
-    }catch(error){setMessage(error instanceof Error?error.message:"Could not import the pasted transcript.")}
+    }catch(error){
+      if(!english&&rows.length&&!/(?:^|\n)\s*\[?(?:(?:\d{1,3}:)?\d{1,2}:\d{2}[.,]?\d{0,3})\]?/m.test(translation)){
+        const plain=translation.split(/\r?\n+/).map(value=>value.trim()).filter(Boolean);
+        if(plain.length===rows.length){
+          setRows(rows.map((row,index)=>({...row,translations:{...row.translations,[lang]:plain[index]}})));
+          setMessage(`${plain.length} ${translationLanguages[lang]} passages imported using the saved English timestamps. Review them, then save the transcript.`);
+          return;
+        }
+      }
+      setMessage(error instanceof Error?error.message:"Could not import the pasted transcript.")
+    }
   }  function shiftTimes() {
     if (!Number.isFinite(offset) || Math.abs(offset) > 3600) {
       setMessage("Use a timing shift between -3,600 and +3,600 seconds.");
@@ -574,10 +584,10 @@ export function TranscriptEditor({
           <label>
             {translationLanguages[lang]} translation
             <textarea rows={10} value={translation} dir={translationDirection(lang)} placeholder={"00:00:00.000  Paste the translated first passage here.\n00:00:01.560  Paste the translated second passage here."} onChange={(e) => setTranslation(e.target.value)} />
-            <button className="button secondary" type="button" onClick={()=>importPastedTranscript(false)}>Import timestamped {translationLanguages[lang]}</button>
+            <button className="button secondary" type="button" onClick={()=>importPastedTranscript(false)}>Import {translationLanguages[lang]} translation</button>
           </label>
         </div>
-        <p>Paste copied lines beginning with timestamps such as <code>00:00:01.560</code>. Translation timestamps and passage count must match English. You can also paste one sentence per line without timestamps.</p>
+        <p>Paste timestamped lines beginning with <code>00:00:01.560</code>, or paste one translated sentence per line. Timestamped translations must match the English timings and passage count.</p>
         <button className="button secondary" type="button" onClick={importText}>Import untimed text (3-second temporary timing)</button>
         {section === "ielts" && <button className="button secondary" type="button" disabled={busy} onClick={() => action("start", [])}>Generate timestamps from the audio</button>}
         <p>Your selected transcription provider can generate timed English from attached media. Compare it with pasted text, then review every sentence before publishing.</p>

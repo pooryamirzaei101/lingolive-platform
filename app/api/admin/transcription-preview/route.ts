@@ -1,6 +1,7 @@
 import { assemblyTimedSegments } from "@/lib/assembly-transcript";
 import { stagedMedia } from "@/lib/admin-media";
 import { isAdmin } from "@/lib/admin";
+import { sameRequestOrigin } from "@/lib/request-origin";
 import {
   MediaApiError,
   mediaErrorResponse,
@@ -16,10 +17,7 @@ import { importYoutubeEnglish } from "@/lib/youtube-captions";
 export async function POST(request: Request) {
   if (!(await isAdmin()))
     return Response.json({ error: "Not authorized" }, { status: 403 });
-  if (
-    request.headers.get("origin") &&
-    request.headers.get("origin") !== new URL(request.url).origin
-  )
+  if (request.headers.get("origin") && !sameRequestOrigin(request))
     return Response.json({ error: "Invalid origin" }, { status: 403 });
 
   try {

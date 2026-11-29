@@ -12,6 +12,7 @@ import { eq, and } from "drizzle-orm";
 import { getDb, getMediaBucket } from "@/db";
 import { videoLessons, transcriptJobs } from "@/db/schema";
 import { isAdmin } from "@/lib/admin";
+import { sameRequestOrigin } from "@/lib/request-origin";
 import {
   integrationConfig,
   assemblyRequest,
@@ -50,10 +51,7 @@ export async function POST(
 ) {
   if (!(await isAdmin()))
     return Response.json({ error: "Not authorized" }, { status: 403 });
-  if (
-    request.headers.get("origin") &&
-    request.headers.get("origin") !== new URL(request.url).origin
-  )
+  if (request.headers.get("origin") && !sameRequestOrigin(request))
     return Response.json({ error: "Invalid origin" }, { status: 403 });
   const { id } = await params,
     db = getDb(),
