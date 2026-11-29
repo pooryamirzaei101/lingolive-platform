@@ -11,6 +11,21 @@ import {
 import { YouTubePlayer, type YouTubeHandle } from "@/components/youtube-player";
 import { YouTubeSourceUpload } from "@/components/youtube-source-upload";
 import { parseSrt, parseTimestampedText, parseVtt, validateSegments } from "@/lib/transcript-import";
+
+function processingLanguages(value: unknown): TranslationLanguage[] {
+  try {
+    const parsed = JSON.parse(String(value || "[]"));
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (code): code is TranslationLanguage =>
+            typeof code === "string" && Object.hasOwn(translationLanguages, code),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export function TranscriptEditor({
   id,
   initial,
@@ -45,6 +60,7 @@ export function TranscriptEditor({
         : `/api/admin/media-transcripts/${section}/${id}`;
   const video = useRef<HTMLVideoElement>(null),
     yt = useRef<YouTubeHandle | null>(null),
+    translationEditor = useRef<HTMLDivElement>(null),
     [reviewTime, setReviewTime] = useState(0),
     [mediaError, setMediaError] = useState(""),
     [retry, setRetry] = useState(0);
@@ -122,7 +138,10 @@ export function TranscriptEditor({
           state: section === "video" ? "needs_review" : "applied",
         });
         setMessage(
-          "Generated transcript added to the draft. Review timings and translations before publishing.",
+          `Generated ${translationLanguages[lang]} translation added to the draft. Review and edit its sentence boxes below, then save it before publishing.`,
+        );
+        requestAnimationFrame(() =>
+          translationEditor.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
         );
         router.refresh();
       } else setJob(d.job);
@@ -159,7 +178,13 @@ export function TranscriptEditor({
       ),
     );
   }
-  async function save() {
+  function openTranslationEditor(language: TranslationLanguage) {
+    setLang(language);
+    requestAnimationFrame(() =>
+      translationEditor.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  }
+  async function save(successMessage?: string) {
     setBusy(true);
     try {
       const segments = validateSegments(rows);
@@ -178,9 +203,10 @@ export function TranscriptEditor({
       setSavedRows(segments);
       if (job?.state === "needs_review") setJob({ ...job, state: "approved" });
       setMessage(
-        youtube
-          ? "English passages, timestamps, and prepared translations are saved. Publish the lesson when ready."
-          : "Reviewed transcript saved as a draft. Publish when ready.",
+        successMessage ||
+          (youtube
+            ? "English passages, timestamps, and prepared translations are saved. Publish the lesson when ready."
+            : "Reviewed transcript saved as a draft. Publish when ready."),
       );
       router.refresh();
     } catch (e) {
@@ -188,6 +214,22 @@ export function TranscriptEditor({
     } finally {
       setBusy(false);
     }
+  }
+  async function saveTranslationEdits() {
+    if (!rows.length) {
+      setMessage("Create and save the English transcript before saving a translation.");
+      return;
+    }
+    const missing = rows.filter((row) => !row.translations[lang]?.trim()).length;
+    if (missing) {
+      setMessage(
+        `Complete all ${translationLanguages[lang]} sentence boxes before saving. ${missing} ${missing === 1 ? "box is" : "boxes are"} empty.`,
+      );
+      return;
+    }
+    await save(
+      `${translationLanguages[lang]} translation edits saved to this draft. You can review another language or publish when ready.`,
+    );
   }
   async function importSrt(file: File | undefined, english: boolean) {
     if (!file) return;
@@ -540,10 +582,7 @@ export function TranscriptEditor({
         {section === "ielts" && <button className="button secondary" type="button" disabled={busy} onClick={() => action("start", [])}>Generate timestamps from the audio</button>}
         <p>Your selected transcription provider can generate timed English from attached media. Compare it with pasted text, then review every sentence before publishing.</p>
       </details>      {
-        <details
-          className="api-generation"
-          open={podcast || youtube ? true : undefined}
-        >
+        <details className="api-generation" open>
           <summary>
             {podcast
               ? "Synchronize English transcript with podcast audio"
@@ -566,12 +605,14 @@ export function TranscriptEditor({
               const count = savedRows.filter((r) =>
                 r.translations[code]?.trim(),
               ).length;
+              const awaitingApply =
+                job?.state === "review" &&
+                processingLanguages(job.languages).includes(code as TranslationLanguage);
               return (
                 <div className="translation-readiness-row" key={code}>
                   <span>{name}</span>
                   <span>
-                    {job?.state === "review" &&
-                    JSON.parse(job.languages || "[]").includes(code)
+                    {awaitingApply
                       ? "Generated · review needed"
                       : savedRows.length && count === savedRows.length
                         ? status === "published"
@@ -595,16 +636,32 @@ export function TranscriptEditor({
                         confirm(
                           `Generate the missing ${name} passages from the saved English transcript and timestamps?`,
                         )
-                      )
+                      ) {
+                        setLang(code as TranslationLanguage);
                         action("translate", [code]);
+                      }
                     }}
                   >
-                    Generate {name}
+                    Generate {name} from saved English
+                  </button>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    disabled={busy || !rows.length || awaitingApply}
+                    title={
+                      awaitingApply
+                        ? "Apply the generated translation to the sentence boxes first."
+                        : `Open the ${name} sentence boxes for review.`
+                    }
+                    onClick={() => openTranslationEditor(code as TranslationLanguage)}
+                  >
+                    Review &amp; edit {name}
                   </button>
                 </div>
               );
             })}
           </div>
+
           <button
             type="button"
             className="button secondary"
@@ -669,7 +726,7 @@ export function TranscriptEditor({
                   action("apply");
               }}
             >
-              Apply generated draft for review
+              Apply generated translation to sentence boxes
             </button>
           )}
         </details>
@@ -705,6 +762,35 @@ export function TranscriptEditor({
           </button>
         </div>
       )}
+      <div
+        className="translation-review-editor"
+        id={`translation-review-${id}`}
+        ref={translationEditor}
+      >
+        <span className="section-eyebrow">POST-DRAFT REVIEW</span>
+        <h4>Review and edit translation sentence boxes</h4>
+        <p>
+          Choose a language, edit any inaccurate translation beside its English
+          sentence, then save the translation. English timestamps stay unchanged.
+        </p>
+        <label>
+          Translation language to review
+          <select
+            value={lang}
+            onChange={(event) => setLang(event.target.value as TranslationLanguage)}
+          >
+            {Object.entries(translationLanguages).map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p role="status">
+          {rows.filter((row) => row.translations[lang]?.trim()).length} of {rows.length}{" "}
+          {translationLanguages[lang]} sentence boxes are complete.
+        </p>
+      </div>
       <div className="subtitle-edit-list">
         {rows.map((row, index) => (
           <article
@@ -927,12 +1013,20 @@ export function TranscriptEditor({
           Add sentence
         </button>
         <button
+          className="button secondary"
+          type="button"
+          disabled={busy || !rows.length}
+          onClick={() => void saveTranslationEdits()}
+        >
+          Save {translationLanguages[lang]} translation edits
+        </button>
+        <button
           className="button primary"
           type="button"
           disabled={busy}
-          onClick={save}
+          onClick={() => void save()}
         >
-          Save transcript
+          Save English & translations
         </button>
       </div>
       <p role="status">{message}</p>

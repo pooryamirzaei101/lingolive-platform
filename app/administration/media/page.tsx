@@ -86,7 +86,7 @@ export default async function MediaStudio({
         <div className="media-create-layout">
           <main className="detail-panel media-create-panel">
             <div className="media-panel-heading"><span className="media-step">STEP 1–3</span><h2>Create a new lesson</h2><p>Choose the source and destinations first. New content stays in Draft until you review and publish it.</p></div>
-            {databaseAvailable ? <VideoUpload categories={categories} /> : <div className="media-disabled-state"><h3>Creation is temporarily paused</h3><p>Connect the local database to enable uploads and saving. Your form will appear here automatically.</p></div>}
+            {databaseAvailable ? <VideoUpload categories={categories} initialSection="video" lockedSection /> : <div className="media-disabled-state"><h3>Creation is temporarily paused</h3><p>Connect the local database to enable uploads and saving. Your form will appear here automatically.</p></div>}
           </main>
           <aside className="media-workflow-card">
             <span className="section-eyebrow">WORKFLOW</span>
@@ -125,7 +125,7 @@ export default async function MediaStudio({
                 const placements = savedMediaSections(item.sections);
                 return (
                   <article className="media-library-item" key={item.id}>
-                    <details id={`lesson-${item.id}`}>
+                    <details id={`lesson-${item.id}`} open={item.status === "draft"}>
                       <summary>
                         <span className={`media-status ${item.status}`}>{item.status}</span>
                         <span className="media-library-title"><strong>{item.title}</strong><small>{contentLabels[item.contentKind] || item.contentKind} · {item.level} · {item.category}</small></span>

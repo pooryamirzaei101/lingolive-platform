@@ -19,7 +19,11 @@ export function parseVtt(text:string):{start:number;end:number;text:string}[]{
 
 /** Parse timestamped transcript text copied from transcript tools. */
 export function parseTimestampedText(text:string):{start:number;end:number;text:string}[]{
- const normalized=text.replace(/^\uFEFF/,"").replace(/\r/g,"").replace(/([^\n])\s+(?=\[?(?:(?:\d{1,3}:)?\d{1,2}:\d{2}[.,]\d{1,3})\]?)/g,"$1\n");
+ const source=text.replace(/^\uFEFF/,"").replace(/\r/g,"");
+ // Accept subtitle files pasted directly from YouTube Studio or caption editors.
+ if(/^WEBVTT\b/i.test(source.trim()))return parseVtt(source);
+ if(/\S+\s*-->\s*\S+/.test(source))return parseSrt(source);
+ const normalized=source.replace(/([^\n])\s+(?=\[?(?:(?:\d{1,3}:)?\d{1,2}:\d{2}[.,]\d{1,3})\]?)/g,"$1\n");
  const lines=normalized.split("\n"),cues:{start:number;text:string}[]=[];let pending:number|null=null;
  const time=(value:string)=>{const parts=value.trim().replace(/,/g,".").split(":");if(parts.length<2||parts.length>3)return NaN;const seconds=Number(parts.pop()),minutes=Number(parts.pop()),hours=parts.length?Number(parts.pop()):0;return Number.isFinite(seconds)&&Number.isFinite(minutes)&&Number.isFinite(hours)&&minutes<=59&&seconds<60?hours*3600+minutes*60+seconds:NaN};
  for(const raw of lines){const line=raw.trim();if(!line)continue;const match=/^(?:\[)?((?:\d{1,3}:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)(?:\])?\s*(?:[-–—>|:]\s*)?(.*)$/.exec(line);if(match){const start=time(match[1]);if(!Number.isFinite(start))throw Error(`Invalid timestamp: ${match[1]}`);const body=match[2].trim();if(body){cues.push({start,text:body});pending=null}else pending=start}else if(pending!==null){cues.push({start:pending,text:line});pending=null}else if(cues.length)cues[cues.length-1].text=`${cues[cues.length-1].text} ${line}`.trim();else throw Error("Start every pasted passage with a timestamp, for example 00:00:01.560.")}

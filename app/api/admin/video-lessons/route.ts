@@ -40,6 +40,21 @@ export async function POST(request:Request){
         else {const english=contentKind==="podcast"?splitEnglishScript(englishText):englishText.split(/\n+/).map(s=>s.trim()).filter(Boolean),translated=translationText.split(/\n+/).map(s=>s.trim()).filter(Boolean);if(translated.length&&translated.length!==english.length)throw Error("Use one sentence per line with matching English and translation lines.");transcript=JSON.stringify(validateSegments(english.map((text,i)=>({start:i*3,end:(i+1)*3,english:text,translations:translated[i]?{[language]:translated[i]}:{}}))))}
       }
     }else if(mode!=="api"&&mode!=="captions")throw Error("Choose manual text, SRT, or API generation.");
+    const preparedRaw=String(form.get("preparedTranslations")||"{}");
+    if(preparedRaw.length>10_000_000)throw Error("Prepared translations are too large.");
+    let preparedTranslations:unknown;
+    try{preparedTranslations=JSON.parse(preparedRaw)}catch{throw Error("Prepared translations are invalid.")}
+    if(!preparedTranslations||typeof preparedTranslations!=="object"||Array.isArray(preparedTranslations))throw Error("Prepared translations are invalid.");
+    const preparedEntries=Object.entries(preparedTranslations as Record<string,unknown>);
+    if(preparedEntries.length){
+      const rows=validateSegments(JSON.parse(transcript));
+      if(!rows.length)throw Error("Prepare the English transcript before saving translations.");
+      for(const [preparedLanguage,values] of preparedEntries){
+        if(!isTranslationLanguage(preparedLanguage)||!Array.isArray(values)||values.length!==rows.length||values.some(value=>typeof value!=="string"||!value.trim()))throw Error("Every saved translation must match the English sentence count and timestamps.");
+        values.forEach((value,index)=>{rows[index].translations[preparedLanguage]=(value as string).trim()});
+      }
+      transcript=JSON.stringify(validateSegments(rows));
+    }
     const id=crypto.randomUUID(),key=youtubeSource?"":(uploaded?.key||(file instanceof File?`video-lessons/${id}/${file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,80)}`:""));
     if(key&&!uploaded&&file instanceof File)await getMediaBucket().put(key,file.stream(),{httpMetadata:{contentType:file.type}});
     try{await getDb().insert(videoLessons).values({id,title,description,category,contentKind,sections,level,transcript,mediaKey:key,mimeType:uploaded?.mimeType||(key&&file instanceof File?file.type:"text/html"),sourceUrl,displayFormat:format,createdAt:Date.now()})}catch(error){if(key)await getMediaBucket().delete(key);throw error}
