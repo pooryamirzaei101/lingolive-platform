@@ -16,7 +16,7 @@ export async function POST(request:Request){
  if(data.action==='test-translation'){await translateTexts(['Hello'],data.language||'fa');return Response.json({ok:true})}
  if(data.action==='test-transcription'){const c=await integrationConfig({assembly:true,translation:false});if(c.transcriptionProvider!=='assembly')throw Error('Test this provider by generating English for a short uploaded draft. A key alone cannot verify timed transcription support.');await assemblyRequest('transcript?limit=1',c.assemblyKey);return Response.json({ok:true})}
  const row=await getDb().select().from(mediaIntegrations).where(eq(mediaIntegrations.id,'main')).get(),previous=providerOptions(row?.providerOptions);
- if(!['assembly','openai','custom'].includes(data.transcriptionProvider)||!isTranslationProvider(data.translationProvider)||typeof data.enabled!=='boolean')throw Error('Choose valid providers and generation settings.');
+ if(!['assembly','openai','custom'].includes(data.transcriptionProvider)||!isTranslationProvider(data.translationProvider)||(data.enabled!==undefined&&typeof data.enabled!=='boolean'))throw Error('Choose valid providers and generation settings.');
  async function connection(name:'transcription'|'translation'):Promise<ProviderConnection>{
  const value=data[name],old=previous[name];if(!value||typeof value.endpoint!=='string'||typeof value.model!=='string'||typeof value.key!=='string'||value.model.length>160||value.key.length>2000||/[\r\n]/.test(value.key)||!['Authorization','x-api-key','api-key'].includes(value.authHeader))throw Error('Check the endpoint, model, authentication header, and API key.');
  const endpoint=value.endpoint.trim();if(endpoint)providerUrl(endpoint);
@@ -28,13 +28,13 @@ export async function POST(request:Request){
  if(data.transcriptionProvider==='openai'&&!transcription.model)throw Error('Enter a transcription model supporting segment timestamps, such as whisper-1.');
  if(['langbly','openai','custom'].includes(data.translationProvider)&&(!translation.endpoint||!translation.key))throw Error('Save the translation endpoint and key.');
  if(data.translationProvider==='openai'&&!translation.model)throw Error('Enter the translation model name.');
-if(data.enabled){
+const enabled=data.enabled===undefined?!!row?.enabled:data.enabled;if(enabled){
  const transcriptionReady=data.transcriptionProvider==='assembly'?!!row?.assemblyKey:!!transcription.key;
  const translationReady=data.translationProvider==='google'?!!row?.googleKey:data.translationProvider==='deepl'?!!row?.deeplKey:data.translationProvider==='azure'?!!row?.azureKey:!!translation.key;
  if(!transcriptionReady)throw Error('Save the selected English transcription credential before enabling API generation.');
  if(!translationReady)throw Error('Save the selected translation credential before enabling API generation.');
 }
- const values={providerOptions:JSON.stringify({transcriptionProvider:data.transcriptionProvider,transcription,translation}),translationProvider:data.translationProvider,enabled:data.enabled?1:0};
+ const values={providerOptions:JSON.stringify({transcriptionProvider:data.transcriptionProvider,transcription,translation}),translationProvider:data.translationProvider,enabled:enabled?1:0};
  await getDb().insert(mediaIntegrations).values({id:'main',...values}).onConflictDoUpdate({target:mediaIntegrations.id,set:values});
  return Response.json(await state(),{headers:{'Cache-Control':'no-store'}});
  }catch(e){return Response.json({error:e instanceof Error?e.message:'Could not save providers.'},{status:400})}
