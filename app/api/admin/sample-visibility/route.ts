@@ -1,3 +1,4 @@
+import { sameRequestOrigin } from "@/lib/request-origin";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { hiddenSamples } from "@/db/schema";
@@ -6,7 +7,7 @@ import { sampleCatalog } from "@/lib/sample-catalog";
 
 export async function POST(request: Request) {
   if (!await isAdmin()) return Response.json({ error: "Not authorized" }, { status: 403 });
-  if (request.headers.get("origin") && request.headers.get("origin") !== new URL(request.url).origin) return Response.json({ error: "Invalid request origin" }, { status: 403 });
+  if (request.headers.get("origin") && !sameRequestOrigin(request)) return Response.json({ error: "Invalid request origin" }, { status: 403 });
   const data = await request.json().catch(() => ({})) as { id?: string };
   if (!sampleCatalog.some(item => item.id === data.id)) return Response.json({ error: "Unknown example" }, { status: 400 });
   try {
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   if (!await isAdmin()) return Response.json({ error: "Not authorized" }, { status: 403 });
-  if (request.headers.get("origin") && request.headers.get("origin") !== new URL(request.url).origin) return Response.json({ error: "Invalid request origin" }, { status: 403 });
+  if (request.headers.get("origin") && !sameRequestOrigin(request)) return Response.json({ error: "Invalid request origin" }, { status: 403 });
   const data = await request.json().catch(() => ({})) as { id?: string };
   if (!sampleCatalog.some(item => item.id === data.id)) return Response.json({ error: "Unknown example" }, { status: 400 });
   try {

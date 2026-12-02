@@ -1,3 +1,4 @@
+import { sameRequestOrigin } from "@/lib/request-origin";
 import {and,asc,desc,eq,gt,ilike,isNull,lte,or,sql} from 'drizzle-orm';
 import {getDb} from '@/db';
 import {learnerProfiles,memberships,premiumGrants,userAdminAudit} from '@/db/schema';
@@ -28,7 +29,7 @@ export async function GET(request:Request){
 
 export async function POST(request:Request){
  if(!await isAdmin())return Response.json({error:'Administrator access required.'},{status:403});
- if(request.headers.get('origin')!==new URL(request.url).origin)return Response.json({error:'Invalid request origin.'},{status:403});
+ if(!sameRequestOrigin(request))return Response.json({error:'Invalid request origin.'},{status:403});
  const hostname=new URL(request.url).hostname.toLowerCase(),loopback=hostname==='localhost'||hostname==='127.0.0.1'||hostname==='[::1]';
  const actor=await getChatGPTUser()||(process.env.LOCAL_ADMIN_MODE==='true'&&loopback?{userId:'local-super-admin',email:process.env.ADMIN_EMAIL||'pooryamirzaei101@gmail.com',displayName:'Local Super Admin'}:null);if(!actor)return Response.json({error:'Sign in as the administrator.'},{status:401});
  try{const body=await request.json() as any,db=getDb(),now=Date.now();

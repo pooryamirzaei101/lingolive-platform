@@ -1,3 +1,4 @@
+import { sameRequestOrigin } from "@/lib/request-origin";
 import {validateMediaSections} from '@/lib/media-sections';
 import {hasPlaceholderTiming} from "@/lib/plain-script";
 import {validVideoFormat} from "@/lib/thumbnails";
@@ -12,7 +13,7 @@ import { youtubeEmbedUrl } from "@/lib/youtube";
 
 export async function PATCH(request:Request,{params}:{params:Promise<{id:string}>}){
   if(!await isAdmin())return Response.json({error:"Not authorized"},{status:403});
-  if(request.headers.get("origin")&&request.headers.get("origin")!==new URL(request.url).origin)return Response.json({error:"Invalid origin"},{status:403});
+  if(request.headers.get("origin")&&!sameRequestOrigin(request))return Response.json({error:"Invalid origin"},{status:403});
   const {id}=await params;
   try{
     const data=await request.json() as {sections?:unknown;transcript?:string;status?:string;category?:string;contentKind?:string;title?:string;description?:string;level?:string;displayFormat?:string;sourceUrl?:string};

@@ -1,3 +1,4 @@
+import { sameRequestOrigin } from "@/lib/request-origin";
 import {providerOptions} from '@/lib/provider-options';
 import {youtubeToken} from "@/lib/youtube-captions";
 import {eq} from "drizzle-orm";
@@ -12,7 +13,7 @@ async function publicState(){const row=await getDb().select().from(mediaIntegrat
 export async function GET(){if(!await isAdmin())return mediaErrorResponse(new MediaApiError('ADMIN_REQUIRED','account','validation','Administrator access is required.',403),'settings');try{return Response.json(await publicState(),{headers:{'Cache-Control':'no-store'}})}catch(e){return mediaErrorResponse(e,'settings')}}
 export async function POST(request:Request){
  if(!await isAdmin())return mediaErrorResponse(new MediaApiError("ADMIN_REQUIRED","account","validation","Administrator access is required.",403),"settings");
- if(request.headers.get("origin")&&request.headers.get("origin")!==new URL(request.url).origin)return mediaErrorResponse(new MediaApiError("INVALID_ORIGIN","request","validation","Reload this site before saving API settings.",403),"settings");
+ if(request.headers.get("origin")&&!sameRequestOrigin(request))return mediaErrorResponse(new MediaApiError("INVALID_ORIGIN","request","validation","Reload this site before saving API settings.",403),"settings");
  try{const data=await mediaJson(request);
  if(data.action==="youtube-save"){const row=await getDb().select().from(mediaIntegrations).where(eq(mediaIntegrations.id,"main")).get();const youtubeClientId=data.youtubeClientId?await encryptKey(String(data.youtubeClientId).trim()):row?.youtubeClientId||"",youtubeClientSecret=data.youtubeClientSecret?await encryptKey(String(data.youtubeClientSecret).trim()):row?.youtubeClientSecret||"";if(!youtubeClientId||!youtubeClientSecret)throw Error("Enter both OAuth credentials.");const values={youtubeClientId,youtubeClientSecret,...(data.youtubeClientId||data.youtubeClientSecret?{youtubeRefreshToken:""}:{})};await getDb().insert(mediaIntegrations).values({id:"main",...values}).onConflictDoUpdate({target:mediaIntegrations.id,set:values});return Response.json({ok:true})}
  if(data.action==="youtube-disconnect"){await getDb().update(mediaIntegrations).set({youtubeRefreshToken:""}).where(eq(mediaIntegrations.id,"main"));return Response.json({ok:true})}

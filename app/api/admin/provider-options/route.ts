@@ -1,3 +1,4 @@
+import { sameRequestOrigin } from "@/lib/request-origin";
 import {eq} from 'drizzle-orm';
 import {getDb} from '@/db';
 import {mediaIntegrations} from '@/db/schema';
@@ -10,7 +11,7 @@ async function state(){const row=await getDb().select().from(mediaIntegrations).
 export async function GET(){if(!await isAdmin())return Response.json({error:'Not authorized'},{status:403});return Response.json(await state(),{headers:{'Cache-Control':'no-store'}})}
 export async function POST(request:Request){
  if(!await isAdmin())return Response.json({error:'Not authorized'},{status:403});
- if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return Response.json({error:'Invalid origin'},{status:403});
+ if(request.headers.get('origin')&&!sameRequestOrigin(request))return Response.json({error:'Invalid origin'},{status:403});
  try{
  const text=await request.text();if(text.length>20000)throw Error('Settings request is too large.');const data=JSON.parse(text);
  if(data.action==='test-translation'){await translateTexts(['Hello'],data.language||'fa');return Response.json({ok:true})}

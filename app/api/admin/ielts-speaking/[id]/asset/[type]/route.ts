@@ -1,3 +1,4 @@
+import { sameRequestOrigin } from "@/lib/request-origin";
 import {eq} from 'drizzle-orm';
 import {getDb,getMediaBucket} from '@/db';
 import {ieltsSpeakingExamples} from '@/db/schema';
@@ -6,7 +7,7 @@ import {stagedMedia} from '@/lib/admin-media';
 
 export async function POST(request:Request,{params}:{params:Promise<{id:string;type:string}>}){
  if(!await isAdmin())return Response.json({error:'Not authorized'},{status:403});
- if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return Response.json({error:'Invalid origin'},{status:403});
+ if(request.headers.get('origin')&&!sameRequestOrigin(request))return Response.json({error:'Invalid origin'},{status:403});
  const {id,type}=await params;if(type!=='pdf'&&type!=='thumbnail')return Response.json({error:'Invalid attachment'},{status:400});
  const db=getDb(),row=await db.select().from(ieltsSpeakingExamples).where(eq(ieltsSpeakingExamples.id,id)).get();if(!row)return Response.json({error:'Lesson not found'},{status:404});
  try{
@@ -26,7 +27,7 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string;t
 }
 export async function DELETE(request:Request,{params}:{params:Promise<{id:string;type:string}>}){
  if(!await isAdmin())return Response.json({error:'Not authorized'},{status:403});
- if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return Response.json({error:'Invalid origin'},{status:403});
+ if(request.headers.get('origin')&&!sameRequestOrigin(request))return Response.json({error:'Invalid origin'},{status:403});
  const {id,type}=await params;if(type!=='pdf'&&type!=='thumbnail')return Response.json({error:'Invalid attachment'},{status:400});
  const db=getDb(),row=await db.select().from(ieltsSpeakingExamples).where(eq(ieltsSpeakingExamples.id,id)).get();if(!row)return Response.json({error:'Lesson not found'},{status:404});
  const key=type==='pdf'?row.pdfKey:row.thumbnailKey;

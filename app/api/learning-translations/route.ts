@@ -1,3 +1,4 @@
+import {sameRequestOrigin} from '@/lib/request-origin';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {isAdmin} from '@/lib/admin';
 import {isTranslationLanguage} from '@/lib/languages';
@@ -32,7 +33,7 @@ export async function POST(request:Request){return change(request,false)}
 export async function PATCH(request:Request){return change(request,true)}
 async function change(request:Request,manual:boolean){
  const user=await getChatGPTUser();if(!user)return Response.json({error:'Sign in to use translations.'},{status:401});
- if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return Response.json({error:'Invalid origin.'},{status:403});
+ if(request.headers.get('origin')&&!sameRequestOrigin(request))return Response.json({error:'Invalid origin.'},{status:403});
  const admin=await isAdmin();if(manual&&!admin)return Response.json({error:'Only administrators can edit lesson translations.'},{status:403});
  try{
   const body=await request.json() as any,language=body.language||await preferredLanguage(user.userId);

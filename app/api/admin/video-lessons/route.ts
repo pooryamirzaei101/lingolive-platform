@@ -1,3 +1,4 @@
+import { sameRequestOrigin } from "@/lib/request-origin";
 import {validateMediaSections} from '@/lib/media-sections';
 import {splitEnglishScript} from "@/lib/plain-script";
 import {audioTypes,videoTypes} from "@/lib/podcast-media";
@@ -13,7 +14,7 @@ import { stagedMedia } from "@/lib/admin-media";
 
 export async function POST(request:Request){
   if(!await isAdmin())return Response.json({error:"Not authorized"},{status:403});
-  if(request.headers.get("origin")&&request.headers.get("origin")!==new URL(request.url).origin)return Response.json({error:"Invalid origin"},{status:403});
+  if(request.headers.get("origin")&&!sameRequestOrigin(request))return Response.json({error:"Invalid origin"},{status:403});
   try{
     const form=await request.formData();
     const title=String(form.get("title")||"").trim().slice(0,160),description=String(form.get("description")||"").trim().slice(0,4000),category=String(form.get("category")||""),contentKind=String(form.get("contentKind")||"video"),level=String(form.get("level")||"Beginner"),format=String(form.get("displayFormat")||"landscape"),file=form.get(contentKind==="podcast"?"podcastMedia":"video"),uploaded=await stagedMedia(String(form.get("uploadKey")||""),contentKind==="podcast"&&String(form.get("mediaKind"))==="audio"?"audio":"video");

@@ -1,3 +1,4 @@
+import { sameRequestOrigin } from "@/lib/request-origin";
 import { desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, getMediaBucket } from "@/db";
 import { learnerProfiles, newsletterAttachments, newsletterRecipients, newsletters, userAdminAudit } from "@/db/schema";
@@ -7,7 +8,7 @@ import { getChatGPTUser } from "@/app/chatgpt-auth";
 const allowed = new Set(["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","image/png","image/jpeg","application/zip","application/x-zip-compressed"]);
 const cleanName=(value:string)=>value.replace(/[^a-zA-Z0-9._ -]/g,"_").slice(0,160)||"attachment";
 async function actor(request:Request){const user=await getChatGPTUser();if(user)return user;const hostname=new URL(request.url).hostname.toLowerCase(),loopback=hostname==="localhost"||hostname==="127.0.0.1"||hostname==="[::1]";if(process.env.LOCAL_ADMIN_MODE==="true"&&loopback)return {userId:"local-super-admin",email:process.env.ADMIN_EMAIL||"pooryamirzaei101@gmail.com",displayName:"Local Super Admin"};return null}
-function sameOrigin(request:Request){const origin=request.headers.get("origin");return !origin||origin===new URL(request.url).origin}
+function sameOrigin(request: Request){return sameRequestOrigin(request)}
 
 export async function GET(){
  if(!await isAdmin())return Response.json({error:"Administrator access required."},{status:403});

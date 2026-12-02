@@ -1,3 +1,4 @@
+import { sameRequestOrigin } from "@/lib/request-origin";
 import {and,asc,eq} from 'drizzle-orm';
 import {getDb,getMediaBucket} from '@/db';
 import {ieltsBlocks,ieltsSpeakingExamples} from '@/db/schema';
@@ -6,7 +7,7 @@ import {stagedMedia} from '@/lib/admin-media';
 async function lesson(id:string){return getDb().select().from(ieltsSpeakingExamples).where(eq(ieltsSpeakingExamples.id,id)).get()}
 export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}){if(!await isAdmin())return Response.json({error:'Not authorized'},{status:403});const {id}=await params;if(!await lesson(id))return Response.json({error:'Lesson not found'},{status:404});return Response.json({blocks:await getDb().select().from(ieltsBlocks).where(eq(ieltsBlocks.lessonId,id)).orderBy(asc(ieltsBlocks.position)).all()})}
 export async function POST(request:Request,{params}:{params:Promise<{id:string}>}){
- if(!await isAdmin())return Response.json({error:'Not authorized'},{status:403});if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return Response.json({error:'Invalid origin'},{status:403});const {id}=await params,current=await lesson(id);if(!current||current.kind==='speaking_video')return Response.json({error:'Reading lesson not found'},{status:404});
+ if(!await isAdmin())return Response.json({error:'Not authorized'},{status:403});if(request.headers.get('origin')&&!sameRequestOrigin(request))return Response.json({error:'Invalid origin'},{status:403});const {id}=await params,current=await lesson(id);if(!current||current.kind==='speaking_video')return Response.json({error:'Reading lesson not found'},{status:404});
  try{const form=await request.formData(),kind=String(form.get('kind')||''),body=String(form.get('body')||'').trim();if(!['text','table','image','audio'].includes(kind)||body.length>30000||['text','table'].includes(kind)&&!body)return Response.json({error:'Add a text, table, image, or audio block.'},{status:400});
   let mediaKey:string|null=null,mimeType:string|null=null;
   if(kind==='audio'){const staged=await stagedMedia(String(form.get('uploadKey')||''),'audio');if(!staged)return Response.json({error:'Upload supported audio up to 100 MB.'},{status:400});mediaKey=staged.key;mimeType=staged.mimeType}

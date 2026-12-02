@@ -1,3 +1,4 @@
+import { sameRequestOrigin } from "@/lib/request-origin";
 import {eq} from 'drizzle-orm';
 import {getDb,getMediaBucket} from '@/db';
 import {videoLessons} from '@/db/schema';
@@ -8,7 +9,7 @@ const allowed:Record<string,number[]>={'image/jpeg':[0xff,0xd8,0xff],'image/png'
 async function lessonFor(id:string){return getDb().select().from(videoLessons).where(eq(videoLessons.id,id)).get()}
 export async function POST(request:Request,{params}:{params:Promise<{id:string}>}){
  if(!await isAdmin())return Response.json({error:'Not authorized'},{status:403});
- if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return Response.json({error:'Invalid origin'},{status:403});
+ if(request.headers.get('origin')&&!sameRequestOrigin(request))return Response.json({error:'Invalid origin'},{status:403});
  const {id}=await params,lesson=await lessonFor(id);if(!lesson)return Response.json({error:'Lesson not found'},{status:404});
  try{
   const form=await request.formData(),file=form.get('image'),source=form.get('source')==='generated'?'generated':'custom';
@@ -24,13 +25,13 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
 }
 export async function PATCH(request:Request,{params}:{params:Promise<{id:string}>}){
  if(!await isAdmin())return Response.json({error:'Not authorized'},{status:403});
- if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return Response.json({error:'Invalid origin'},{status:403});
+ if(request.headers.get('origin')&&!sameRequestOrigin(request))return Response.json({error:'Invalid origin'},{status:403});
  const {id}=await params,lesson=await lessonFor(id);if(!lesson)return Response.json({error:'Lesson not found'},{status:404});
  const settings=parseThumbnailSettings(JSON.stringify(await request.json()));await getDb().update(videoLessons).set({thumbnailSettings:JSON.stringify(settings)}).where(eq(videoLessons.id,id));return Response.json({ok:true});
 }
 export async function DELETE(request:Request,{params}:{params:Promise<{id:string}>}){
  if(!await isAdmin())return Response.json({error:'Not authorized'},{status:403});
- if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return Response.json({error:'Invalid origin'},{status:403});
+ if(request.headers.get('origin')&&!sameRequestOrigin(request))return Response.json({error:'Invalid origin'},{status:403});
  const {id}=await params,lesson=await lessonFor(id);if(!lesson)return Response.json({error:'Lesson not found'},{status:404});
  await getDb().update(videoLessons).set({thumbnailKey:null,thumbnailSource:'default'}).where(eq(videoLessons.id,id));if(lesson.thumbnailKey)await getMediaBucket().delete(lesson.thumbnailKey).catch(()=>{});return Response.json({ok:true});
 }
