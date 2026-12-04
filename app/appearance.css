@@ -176,7 +176,7 @@ body { background: linear-gradient(180deg, #f8fbff 0, #f7faff 55%, #ffffff 100%)
 .page-translator { position: fixed; right: 24px; bottom: 24px; z-index: 90; }
 .page-translate-trigger { display: inline-flex; align-items: center; gap: 9px; min-height: 48px; padding: 0 17px; border: 0; border-radius: 999px; color: #fff; background: #102a43; box-shadow: 0 12px 30px rgba(16,42,67,.25); font-weight: 750; cursor: pointer; }
 .page-translate-trigger:hover { background: #163f60; transform: translateY(-2px); }
-.page-translate-panel { width: min(390px, calc(100vw - 32px)); max-height: min(680px, calc(100vh - 32px)); overflow: auto; padding: 22px; border: 1px solid #cfdfed; border-radius: 20px; background: #fff; box-shadow: 0 22px 65px rgba(16,42,67,.22); }
+.page-translate-panel { width: min(900px, calc(100vw - 32px)); max-height: min(850px, calc(100vh - 32px)); overflow: auto; padding: 22px; border: 1px solid #cfdfed; border-radius: 20px; background: #fff; box-shadow: 0 22px 65px rgba(16,42,67,.22); }
 .page-translate-panel header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
 .page-translate-panel h2 { margin: 3px 0 0; font-size: 1.35rem; }
 .page-translate-panel > p { color: var(--muted-foreground); }
@@ -186,7 +186,7 @@ body { background: linear-gradient(180deg, #f8fbff 0, #f7faff 55%, #ffffff 100%)
 .page-translate-close { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border: 1px solid var(--border); border-radius: 12px; background: #f7faff; color: #294a68; cursor: pointer; }
 .page-translation-result { margin-top: 18px; padding: 17px; border: 1px solid #cfe0ef; border-radius: 14px; background: #f2f8ff; }
 .page-translation-result strong { color: #d62f68; }
-.page-translation-result p { margin: 9px 0 0; white-space: pre-wrap; color: #173551; line-height: 1.8; }
+.page-translation-result p { margin: 0 0 16px; color: #173551; line-height: 1.8; font-size: 17px; } .page-translation-result p:last-child { margin-bottom: 0; } .page-translation-document { margin-top: 16px; padding-top: 14px; border-top: 1px solid #d8e6f2; }
 @media (max-width: 600px) {
  .page-translator { right: 16px; bottom: 16px; }
  .page-translate-trigger span { display: none; }

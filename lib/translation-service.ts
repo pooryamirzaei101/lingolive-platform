@@ -17,6 +17,8 @@ export async function translateEnglish(text:string,language:TranslationLanguage,
  const term=normalizeEnglish(text);
  if(!term)return {translation:"",source:"unavailable"};
  try{const saved=await savedTranslation(term,language);if(saved?.state==='ready')return {translation:saved.translation,source:saved.source}}catch{}
- if(language==="fa"){const reviewed=translateWord(term);if(reviewed){try{await saveTranslation(term,language,reviewed.slice(0,250))}catch{}return {translation:reviewed.slice(0,250),source:"manual"}}if(manualPersian?.trim()){const reviewed=manualPersian.trim().slice(0,250);try{await saveTranslation(term,language,reviewed,"manual")}catch{}return {translation:reviewed,source:"manual"}}}
- try{return await cachedTranslation(term,language,userId)}catch{return {translation:"",source:"unavailable"}}
+ try{return await cachedTranslation(term,language,userId)}catch{
+  if(language==="fa"){const reviewed=translateWord(term);if(reviewed){try{await saveTranslation(term,language,reviewed.slice(0,250))}catch{}return {translation:reviewed.slice(0,250),source:"manual"}}if(manualPersian?.trim()){const reviewed=manualPersian.trim().slice(0,250);try{await saveTranslation(term,language,reviewed,"manual")}catch{}return {translation:reviewed,source:"manual"}}}
+  return {translation:"",source:"unavailable"}
+}
 }

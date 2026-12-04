@@ -26,7 +26,7 @@ export function PageTranslator(){
    <p>Choose a language to read a translation. The original English page stays unchanged.</p>
    <label>Translation language<select value={language} onChange={event=>{setLanguage(event.target.value as TranslationLanguage);setTranslation("");setMessage("")}}>{Object.entries(translationLanguages).map(([code,name])=><option value={code} key={code}>{name}</option>)}</select></label>
    <button className="button primary" type="button" disabled={busy} onClick={translatePage}>{busy?"Translating page…":`Translate into ${translationLanguages[language]}`}</button>
-   {translation&&<div className="page-translation-result" lang={language} dir={translationDirection(language)}><strong>{translationLanguages[language]}</strong><p>{translation}</p></div>}
+   {translation&&<article className="page-translation-result" lang={language} dir={translationDirection(language)}><strong>{translationLanguages[language]} translation</strong><div className="page-translation-document">{translation.split(/\n\s*\n/).map((paragraph,index)=><p key={index}>{paragraph}</p>)}</div></article>}
    {message&&<p className="profile-message profile-error" role="status">{message}{message.toLowerCase().includes("sign in")&&<> <a href="/login">Sign in</a></>}</p>}
   </section>}
  </div>
