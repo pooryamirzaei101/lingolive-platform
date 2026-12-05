@@ -1,33 +1,21 @@
 "use client";
-import {useEffect,useState} from "react";
-import {Languages,X} from "lucide-react";
+import {useEffect,useRef,useState} from "react";
+import {Globe2,LoaderCircle} from "lucide-react";
 import {translationDirection,translationLanguages,type TranslationLanguage} from "@/lib/languages";
 
+type TextEntry={node:Text;original:string;key:string};
+const CACHE_KEY="lingolive-page-translations-v1";
+const SKIP=".notranslate,[translate=\"no\"],script,style,noscript,svg";
+function readCache():Record<string,string>{try{return JSON.parse(localStorage.getItem(CACHE_KEY)||"{}")}catch{return {}}}
+function writeCache(cache:Record<string,string>){try{localStorage.setItem(CACHE_KEY,JSON.stringify(cache))}catch{}}
+function entries(root:HTMLElement){const result:TextEntry[]=[];const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let current:Node|null;while((current=walker.nextNode())){const node=current as Text,parent=node.parentElement;if(!parent||parent.closest(SKIP)||!node.data.trim())continue;result.push({node,original:node.data,key:node.data.trim()})}return result}
 export function PageTranslator(){
- const [open,setOpen]=useState(false),[language,setLanguage]=useState<TranslationLanguage>("fa"),[translation,setTranslation]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
- useEffect(()=>{if(!open)return;fetch("/api/preferences/translation-language",{cache:"no-store"}).then(r=>r.json()).then(data=>{if(data.language)setLanguage(data.language)}).catch(()=>{})},[open]);
- async function translatePage(){
-  const main=document.querySelector("main");
-  const text=(main?.textContent||"").split("\n").map(line=>line.trim()).filter(Boolean).filter((line,index,all)=>index===0||line!==all[index-1]).join("\n").slice(0,9000);
-  if(!text){setMessage("There is no page text to translate.");return}
-  setBusy(true);setMessage("");setTranslation("");
-  try{
-   const response=await fetch("/api/page-translation",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,language})});
-   const data=await response.json() as {translation?:string;error?:string};
-   if(!response.ok)throw Error(data.error||"Translation is unavailable.");
-   setTranslation(data.translation||"");
-  }catch(error){setMessage(error instanceof Error?error.message:"Translation is unavailable.")}finally{setBusy(false)}
- }
- function close(){setOpen(false);setMessage("");setTranslation("")}
- return <div className={`page-translator ${open?"open":""}`}>
-  {!open&&<button className="page-translate-trigger" type="button" onClick={()=>setOpen(true)} aria-label="Translate this page"><Languages size={22}/><span>Translate</span></button>}
-  {open&&<section className="page-translate-panel" role="dialog" aria-modal="false" aria-labelledby="page-translate-title">
-   <header><div><span className="section-eyebrow">PAGE LANGUAGE</span><h2 id="page-translate-title">Translate this page</h2></div><button className="page-translate-close" type="button" onClick={close} aria-label="Close translation"><X size={21}/></button></header>
-   <p>Choose a language to read a translation. The original English page stays unchanged.</p>
-   <label>Translation language<select value={language} onChange={event=>{setLanguage(event.target.value as TranslationLanguage);setTranslation("");setMessage("")}}>{Object.entries(translationLanguages).map(([code,name])=><option value={code} key={code}>{name}</option>)}</select></label>
-   <button className="button primary" type="button" disabled={busy} onClick={translatePage}>{busy?"Translating pageâ€¦":`Translate into ${translationLanguages[language]}`}</button>
-   {translation&&<article className="page-translation-result" lang={language} dir={translationDirection(language)}><strong>{translationLanguages[language]} translation</strong><div className="page-translation-document">{translation.split(/\n\s*\n/).map((paragraph,index)=><p key={index}>{paragraph}</p>)}</div></article>}
-   {message&&<p className="profile-message profile-error" role="status">{message}{message.toLowerCase().includes("sign in")&&<> <a href="/login">Sign in</a></>}</p>}
-  </section>}
- </div>
+ const [open,setOpen]=useState(false),[language,setLanguage]=useState<TranslationLanguage>("en"),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ const originalRef=useRef(new Map<Text,string>()),languageRef=useRef<TranslationLanguage>("en"),observerRef=useRef<MutationObserver|null>(null),queuedRef=useRef(false);
+ useEffect(()=>{fetch("/api/preferences/translation-language",{cache:"no-store"}).then(r=>r.json()).then(data=>{if(data.language&&data.language in translationLanguages){setLanguage(data.language);languageRef.current=data.language}}).catch(()=>{});return()=>observerRef.current?.disconnect()},[]);
+ function restore(){originalRef.current.forEach((value,node)=>{if(node.isConnected)node.data=value});const page=document.querySelector("main");if(page){page.lang="en";page.dir="ltr"}}
+ async function translate(languageToUse:TranslationLanguage){const root=document.querySelector("main");if(!root)return;const found=entries(root);found.forEach(item=>{const original=originalRef.current.get(item.node)||item.original;originalRef.current.set(item.node,original);item.original=original;item.key=original.trim()});if(languageToUse==="en"){restore();return}const cache=readCache(),missing=[...new Set(found.map(item=>item.key).filter(text=>!cache[`${languageToUse}:${text}`]))];setBusy(true);setMessage("");try{for(let index=0;index<missing.length;){const batch:string[]=[];let size=0;while(index<missing.length&&batch.length<40&&size+missing[index].length<=4000){batch.push(missing[index]);size+=missing[index].length;index++}if(!batch.length){batch.push(missing[index++])}const response=await fetch("/api/page-translation",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({texts:batch,language:languageToUse})}),data=await response.json() as {translations?:string[];error?:string};if(!response.ok||!data.translations||data.translations.length!==batch.length)throw Error(data.error||"Translation is unavailable.");batch.forEach((text,i)=>{cache[`${languageToUse}:${text}`]=data.translations![i]});writeCache(cache)}found.forEach(item=>{const translated=cache[`${languageToUse}:${item.key}`];if(translated)item.node.data=item.original.replace(item.key,translated)});const page=document.querySelector("main");if(page){page.lang=languageToUse;page.dir=translationDirection(languageToUse)}}catch(error){setMessage(error instanceof Error?error.message:"Translation failed. Please try again")}finally{setBusy(false)}}
+ function choose(next:TranslationLanguage){setLanguage(next);languageRef.current=next;fetch("/api/preferences/translation-language",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({language:next})}).catch(()=>{});void translate(next)}
+ useEffect(()=>{if(!open)return;observerRef.current=new MutationObserver(()=>{if(languageRef.current!=="en"&&!queuedRef.current){queuedRef.current=true;queueMicrotask(()=>{queuedRef.current=false;void translate(languageRef.current)})}});observerRef.current.observe(document.querySelector("main")||document.body,{childList:true,subtree:true});return()=>observerRef.current?.disconnect()},[open]);
+ return <div className={`page-translator ${open?"open":""} notranslate`} translate="no"><button className="page-translate-trigger" type="button" onClick={()=>{setOpen(value=>{const next=!value;if(next&&languageRef.current!=="en")void translate(languageRef.current);return next});setMessage("")}} aria-label="Translate this page" aria-expanded={open} disabled={busy}>{busy?<LoaderCircle className="page-translate-spinner" size={21}/>:<Globe2 size={21}/>}<span>{busy?"Translating…":"Translate"}</span></button>{open&&<section className="page-translate-panel" role="dialog" aria-label="Translate this page"><strong>Translate this page</strong><label><span>Language</span><select value={language} disabled={busy} onChange={event=>choose(event.target.value as TranslationLanguage)}>{Object.entries(translationLanguages).map(([code,name])=><option value={code} key={code}>{name}</option>)}</select></label>{message&&<p className="profile-message profile-error" role="status">{message}</p>}</section>}</div>
 }

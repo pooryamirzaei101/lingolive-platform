@@ -193,3 +193,9 @@ body { background: linear-gradient(180deg, #f8fbff 0, #f7faff 55%, #ffffff 100%)
  .page-translate-trigger { width: 50px; padding: 0; justify-content: center; }
  .page-translate-panel { max-height: calc(100vh - 32px); }
 }
+.page-translate-spinner { animation: page-translate-spin .8s linear infinite; }
+@keyframes page-translate-spin { to { transform: rotate(360deg); } }
+.page-translate-panel { width: min(300px, calc(100vw - 32px)); padding: 16px; }
+.page-translate-panel label { margin: 12px 0 0; }
+.page-translate-panel label span { font-size: .82rem; }
+
