@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -10,7 +11,7 @@ export type ChatGPTUser = {
   fullName: string | null;
 };
 
-type SupabaseBindings = { SUPABASE_URL?: string; SUPABASE_PUBLISHABLE_KEY?: string };
+type SupabaseBindings = { SUPABASE_URL?: string; SUPABASE_PUBLISHABLE_KEY?: string; SUPABASE_SERVICE_ROLE_KEY?: string };
 
 export function getSupabasePublicConfig() {
   const bindings = process.env as SupabaseBindings & NodeJS.ProcessEnv;
@@ -19,6 +20,11 @@ export function getSupabasePublicConfig() {
   return { url, publishableKey, configured: Boolean(url && publishableKey) };
 }
 
+export function getSupabaseAdminClient(){
+ const config=getSupabasePublicConfig(),key=process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+ if(!config.url||!key)return null;
+ return createClient(config.url,key,{auth:{autoRefreshToken:false,persistSession:false}});
+}
 export async function getSupabaseServerClient() {
   const config = getSupabasePublicConfig();
   if (!config.configured) return null;

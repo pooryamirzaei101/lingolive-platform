@@ -1,9 +1,9 @@
 import { sameRequestOrigin } from "@/lib/request-origin";
 import {and,asc,desc,eq,gt,ilike,isNull,lte,or,sql} from 'drizzle-orm';
-import {getDb} from '@/db';
-import {learnerProfiles,memberships,premiumGrants,userAdminAudit} from '@/db/schema';
+import {getDb,getMediaBucket} from '@/db';
+import {ieltsProgress,learnerPreferences,learnerProfiles,learningDaily,learningProgress,memberships,newsletterRecipients,paymentOrders,premiumGrants,referralCodes,referralEntitlements,referralSignups,savedRoutines,savedSentences,savedVocabulary,speakingRecordings,supportMessages,supportTickets,userAdminAudit} from '@/db/schema';
 import {isAdmin} from '@/lib/admin';
-import {getChatGPTUser} from '@/app/chatgpt-auth';
+import {getChatGPTUser,getSupabaseAdminClient} from '@/app/chatgpt-auth';
 import {countries,countryName,learnerLevels,learningPurposes,safeCsvCell} from '@/lib/profile-options';
 import {syncAuthUsersForAdmin} from '@/lib/admin-auth-users';
 export async function GET(request:Request){
@@ -51,7 +51,17 @@ if(body.action==='edit'){
   await db.transaction(async(tx:any)=>{await tx.update(learnerProfiles).set({displayName:name,country,level,purpose,updatedAt:now}).where(eq(learnerProfiles.userId,target.userId));await tx.insert(userAdminAudit).values({id:crypto.randomUUID(),actorId:actor.userId,targetId:target.userId,action:'user_profile_edited',createdAt:now})});
   return Response.json({message:'Learner details updated.'});
  }
- if(body.action==='delete-pending'){
+ if(body.action==='delete-user'){
+  if(typeof body.userId!=='string'||body.userId.length>150||body.confirm!==true)return Response.json({error:'Confirm permanent account deletion.'},{status:400});
+  const target=await db.select().from(learnerProfiles).where(eq(learnerProfiles.userId,body.userId)).get();
+  if(!target)return Response.json({error:'User not found. Refresh the list.'},{status:404});
+  if(target.email.toLowerCase()===actor.email.toLowerCase())return Response.json({error:'You cannot delete the administrator account here.'},{status:400});
+  if(!target.isPending){const adminClient=getSupabaseAdminClient();if(!adminClient)return Response.json({error:'Account deletion is not configured. Set SUPABASE_SERVICE_ROLE_KEY on the server.'},{status:503});const {error}=await adminClient.auth.admin.deleteUser(target.userId);if(error)return Response.json({error:'Could not delete the authentication account. '+error.message},{status:503});}
+  const recordings=await db.select({mediaKey:speakingRecordings.mediaKey}).from(speakingRecordings).where(eq(speakingRecordings.userId,target.userId)).all();
+  await db.transaction(async(tx:any)=>{await tx.delete(speakingRecordings).where(eq(speakingRecordings.userId,target.userId));await tx.delete(savedRoutines).where(eq(savedRoutines.userId,target.userId));await tx.delete(ieltsProgress).where(eq(ieltsProgress.userId,target.userId));await tx.delete(learningDaily).where(eq(learningDaily.userId,target.userId));await tx.delete(learningProgress).where(eq(learningProgress.userId,target.userId));await tx.delete(savedSentences).where(eq(savedSentences.userId,target.userId));await tx.delete(savedVocabulary).where(eq(savedVocabulary.userId,target.userId));await tx.delete(learnerPreferences).where(eq(learnerPreferences.userId,target.userId));await tx.delete(newsletterRecipients).where(eq(newsletterRecipients.userId,target.userId));await tx.delete(paymentOrders).where(eq(paymentOrders.userId,target.userId));await tx.delete(memberships).where(eq(memberships.userId,target.userId));await tx.delete(premiumGrants).where(eq(premiumGrants.userId,target.userId));await tx.delete(referralEntitlements).where(eq(referralEntitlements.userId,target.userId));await tx.delete(referralCodes).where(eq(referralCodes.userId,target.userId));await tx.delete(referralSignups).where(or(eq(referralSignups.inviteeUserId,target.userId),eq(referralSignups.inviterUserId,target.userId)));await tx.delete(supportMessages).where(eq(supportMessages.authorId,target.userId));await tx.delete(supportTickets).where(eq(supportTickets.userId,target.userId));await tx.delete(userAdminAudit).where(eq(userAdminAudit.targetId,target.userId));await tx.delete(learnerProfiles).where(eq(learnerProfiles.userId,target.userId));});
+  for(const recording of recordings)await getMediaBucket().delete(recording.mediaKey).catch(()=>{});
+  return Response.json({message:'User account and learning data deleted permanently.'});
+ } if(body.action==='delete-pending'){
   if(typeof body.userId!=='string'||body.userId.length>150||body.confirm!==true)return Response.json({error:'Confirm removal of the pending user.'},{status:400});
   const target=await db.select().from(learnerProfiles).where(eq(learnerProfiles.userId,body.userId)).get();if(!target)return Response.json({error:'User not found.'},{status:404});if(!target.isPending)return Response.json({error:'Signed-in accounts cannot be removed here. Use the account-deletion workflow to remove authentication and all associated records together.'},{status:400});
   await db.transaction(async(tx:any)=>{await tx.delete(premiumGrants).where(eq(premiumGrants.userId,target.userId));await tx.delete(learnerProfiles).where(eq(learnerProfiles.userId,target.userId));await tx.insert(userAdminAudit).values({id:crypto.randomUUID(),actorId:actor.userId,targetId:target.userId,action:'pending_user_removed',createdAt:now})});
