@@ -1,3 +1,4 @@
+import {sameRequestOrigin} from '@/lib/request-origin';
 import {canLearn} from '@/lib/membership';
 import { and, eq } from "drizzle-orm";
 import { getChatGPTUser } from "@/app/chatgpt-auth";
@@ -7,7 +8,7 @@ import { getRoutine } from "@/lib/routines";
 
 async function handle(request:Request,remove=false){
   const user=await getChatGPTUser();if(!user)return Response.json({error:"Sign in to save routines."},{status:401});
-  if(request.headers.get("origin")&&request.headers.get("origin")!==new URL(request.url).origin)return Response.json({error:"Invalid request origin"},{status:403});
+  if(request.headers.get("origin")&&!sameRequestOrigin(request))return Response.json({error:"Invalid request origin"},{status:403});
   try{
     const body=await request.json() as {lessonId?:unknown},lessonId=body.lessonId;
     if(typeof lessonId!=="string"||lessonId.length>100)return Response.json({error:"Choose a routine lesson."},{status:400});

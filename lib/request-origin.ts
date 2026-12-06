@@ -23,6 +23,9 @@ function forwardedOrigin(request:Request){
  return parsedOrigin(`${protocol}://${host}`);
 }
 
+export function publicRequestOrigin(request:Request){
+ return process.env.APP_ORIGIN&&parsedOrigin(process.env.APP_ORIGIN)||forwardedOrigin(request)||new URL(request.url);
+}
 export function sameRequestOrigin(request:Request){
  const supplied=parsedOrigin(request.headers.get('origin')||'');
  if(!supplied)return false;

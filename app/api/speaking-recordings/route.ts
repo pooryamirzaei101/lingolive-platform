@@ -1,3 +1,4 @@
+import {sameRequestOrigin} from '@/lib/request-origin';
 import {savedMediaSections} from '@/lib/media-sections';
 import {canLearn} from '@/lib/membership';
 import { and, desc, eq } from "drizzle-orm";
@@ -13,7 +14,7 @@ export async function GET(request:Request){
 }
 export async function POST(request:Request){
   const user=await getChatGPTUser();if(!user)return Response.json({error:"Sign in to save a recording."},{status:401});
-  if(request.headers.get("origin")&&request.headers.get("origin")!==new URL(request.url).origin)return Response.json({error:"Invalid request origin"},{status:403});
+  if(request.headers.get("origin")&&!sameRequestOrigin(request))return Response.json({error:"Invalid request origin"},{status:403});
   try{const form=await request.formData(),lessonId=String(form.get("lessonId")||""),file=form.get("audio"),duration=Number(form.get("duration")||0);
     const lesson=lessonId===speakingVideoExample.id?null:await getDb().select().from(videoLessons).where(eq(videoLessons.id,lessonId)).get(),ielts=lesson?null:await getDb().select().from(ieltsSpeakingExamples).where(eq(ieltsSpeakingExamples.id,lessonId)).get();
     if(lessonId!==speakingVideoExample.id&&(!lesson||lesson.status!=="published"||(lesson.contentKind!=="speaking"&&!savedMediaSections(lesson.sections).some(s=>s==='speaking'||s==='ielts-video-speaking')))&&(!ielts||ielts.status!=='published'||ielts.kind!=='speaking_video'))return Response.json({error:"Speaking lesson not found."},{status:404});

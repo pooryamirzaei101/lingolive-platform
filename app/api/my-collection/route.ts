@@ -1,3 +1,4 @@
+import {sameRequestOrigin} from '@/lib/request-origin';
 import {canLearn} from '@/lib/membership';
 import {isTranslationLanguage} from "@/lib/languages";
 import { and, eq } from "drizzle-orm";
@@ -10,7 +11,7 @@ import { isAdmin } from "@/lib/admin";
 
 export async function POST(request:Request){
   const user=await getChatGPTUser();if(!user)return Response.json({error:"Sign in to save sentences."},{status:401});
-  if(request.headers.get("origin")&&request.headers.get("origin")!==new URL(request.url).origin)return Response.json({error:"Invalid request origin."},{status:403});
+  if(request.headers.get("origin")&&!sameRequestOrigin(request))return Response.json({error:"Invalid request origin."},{status:403});
   try{
     const body=await request.json() as {lessonId?:string;start?:number;language?:string},lessonId=body.lessonId||"",start=body.start;
     if(!lessonId||typeof start!=="number"||!Number.isFinite(start)||start<0)return Response.json({error:"Choose a sentence to save."},{status:400});

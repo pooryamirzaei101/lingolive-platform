@@ -1,3 +1,4 @@
+import {sameRequestOrigin} from '@/lib/request-origin';
 import { getChatGPTUser, type ChatGPTUser } from "@/app/chatgpt-auth";
 import { isAdmin } from "@/lib/admin";
 import { getDb, getMediaBucket } from "@/db";
@@ -51,7 +52,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const identity = await actor(request);
   if (!identity.user) return json({ error: "Sign in to contact the administrator." }, 401);
-  if (request.headers.get("origin") !== new URL(request.url).origin) return json({ error: "Invalid request origin." }, 403);
+  if (!sameRequestOrigin(request)) return json({ error: "Invalid request origin." }, 403);
   if (Number(request.headers.get("content-length")) > 6 * 1024 * 1024) return json({ error: "Attachment must be at most 5 MB." }, 413);
   let storedKey = "";
   try {

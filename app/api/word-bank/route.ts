@@ -1,3 +1,4 @@
+import {sameRequestOrigin} from '@/lib/request-origin';
 import { and, eq } from "drizzle-orm";
 import { getChatGPTUser } from "@/app/chatgpt-auth";
 import { getDb } from "@/db";
@@ -8,7 +9,7 @@ import { preferredLanguage, translateEnglish } from "@/lib/translation-service";
 export async function POST(request:Request){
   const user=await getChatGPTUser();
   if(!user)return Response.json({error:"Sign in to save words to your Word Bank."},{status:401});
-  if(request.headers.get("origin")&&request.headers.get("origin")!==new URL(request.url).origin)return Response.json({error:"Invalid request origin."},{status:403});
+  if(request.headers.get("origin")&&!sameRequestOrigin(request))return Response.json({error:"Invalid request origin."},{status:403});
   try{
     const body=await request.json() as {word?:unknown;manualPersian?:unknown;source?:unknown;exampleSentence?:unknown;lessonTitle?:unknown;sourceSection?:unknown};
     const word=typeof body.word==="string"?normalizeEnglish(body.word):"";
@@ -33,7 +34,7 @@ export async function POST(request:Request){
 
 export async function DELETE(request:Request){
   const user=await getChatGPTUser();if(!user)return Response.json({error:"Sign in to manage your Word Bank."},{status:401});
-  if(request.headers.get("origin")&&request.headers.get("origin")!==new URL(request.url).origin)return Response.json({error:"Invalid request origin."},{status:403});
+  if(request.headers.get("origin")&&!sameRequestOrigin(request))return Response.json({error:"Invalid request origin."},{status:403});
   try{
     const body=await request.json() as {id?:unknown};
     if(typeof body.id!=="string"||!body.id)return Response.json({error:"Choose a word to remove."},{status:400});
