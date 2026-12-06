@@ -1,9 +1,8 @@
 import {savedMediaSections} from '@/lib/media-sections';
 import {SpeakingRecorder} from '@/components/speaking-recorder';
 import {canLearn} from '@/lib/membership';
-import {MembershipLock} from '@/components/membership-lock';
 import {preferredLanguage} from "@/lib/translation-service";
-import { notFound } from "next/navigation";
+import { notFound,redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { getChatGPTUser } from "@/app/chatgpt-auth";
 import { getDb } from "@/db";
@@ -22,7 +21,7 @@ export default async function VideoLesson({params,searchParams}:{params:Promise<
   if(sample&&await isSampleHidden(id))notFound();
   const lesson=sample?null:await getDb().select().from(videoLessons).where(eq(videoLessons.id,id)).get();
   if(!sample&&(!lesson||(lesson.status!=="published"&&!await isAdmin())))notFound();
-  if(!await canLearn('video',id))return <MembershipLock/>;
+  if(!await canLearn('video',id))redirect(`/premium?returnTo=${encodeURIComponent(`/video-lessons/${id}`)}`);
   const language=user?await preferredLanguage(user.userId):"fa";
   const saved=user?await getDb().select({start:savedSentences.start}).from(savedSentences).where(and(eq(savedSentences.userId,user.userId),eq(savedSentences.lessonId,id))).all():[];
   const folders=lesson?await getVideoCategories(lesson.contentKind==="speaking"?"speaking":lesson.contentKind==="youtube"?"youtube":"video"):[];

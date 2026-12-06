@@ -43,7 +43,20 @@ export async function POST(request:Request){
  try{await db.transaction(async(tx:any)=>{await tx.insert(learnerProfiles).values({userId:id,isPending:1,pendingEmail:email,email,displayName:name,newsletterConsent:body.newsletter===true?1:0,newsletterConsentAt:body.newsletter===true?now:null,createdAt:now,updatedAt:now,lastSeenAt:0});await tx.insert(userAdminAudit).values({id:crypto.randomUUID(),actorId:actor.userId,targetId:id,action:'user_added',expiresAt:expiry,createdAt:now});if(expiry)await tx.insert(premiumGrants).values({userId:id,expiresAt:expiry,grantedBy:actor.userId,updatedAt:now})})}catch(error){if(await db.select({id:learnerProfiles.userId}).from(learnerProfiles).where(eq(learnerProfiles.pendingEmail,email)).get())return Response.json({error:'This email is already listed. Use Manage Premium beside that user.'},{status:409});throw error}
  return Response.json({message:'User added. Their record and any granted access will connect when they sign in with this email. No invitation email was sent.',userId:id},{status:201});
  }
- if(body.action==='newsletter'){
+if(body.action==='edit'){
+  if(typeof body.userId!=='string'||body.userId.length>150)return Response.json({error:'Choose a user to edit.'},{status:400});
+  const name=typeof body.name==='string'?body.name.trim():'',country=typeof body.country==='string'?body.country:'',level=typeof body.level==='string'?body.level:'',purpose=typeof body.purpose==='string'?body.purpose:'';
+  if(!name||name.length>100||country&&!Object.hasOwn(countries,country)||level&&!Object.hasOwn(learnerLevels,level)||purpose&&!Object.hasOwn(learningPurposes,purpose))return Response.json({error:'Check the learner details.'},{status:400});
+  const target=await db.select().from(learnerProfiles).where(eq(learnerProfiles.userId,body.userId)).get();if(!target)return Response.json({error:'User not found.'},{status:404});if(target.email.toLowerCase()===actor.email.toLowerCase())return Response.json({error:'Do not edit the administrator account here.'},{status:400});
+  await db.transaction(async(tx:any)=>{await tx.update(learnerProfiles).set({displayName:name,country,level,purpose,updatedAt:now}).where(eq(learnerProfiles.userId,target.userId));await tx.insert(userAdminAudit).values({id:crypto.randomUUID(),actorId:actor.userId,targetId:target.userId,action:'user_profile_edited',createdAt:now})});
+  return Response.json({message:'Learner details updated.'});
+ }
+ if(body.action==='delete-pending'){
+  if(typeof body.userId!=='string'||body.userId.length>150||body.confirm!==true)return Response.json({error:'Confirm removal of the pending user.'},{status:400});
+  const target=await db.select().from(learnerProfiles).where(eq(learnerProfiles.userId,body.userId)).get();if(!target)return Response.json({error:'User not found.'},{status:404});if(!target.isPending)return Response.json({error:'Signed-in accounts cannot be removed here. Use the account-deletion workflow to remove authentication and all associated records together.'},{status:400});
+  await db.transaction(async(tx:any)=>{await tx.delete(premiumGrants).where(eq(premiumGrants.userId,target.userId));await tx.delete(learnerProfiles).where(eq(learnerProfiles.userId,target.userId));await tx.insert(userAdminAudit).values({id:crypto.randomUUID(),actorId:actor.userId,targetId:target.userId,action:'pending_user_removed',createdAt:now})});
+  return Response.json({message:'Pending learner removed.'});
+ } if(body.action==='newsletter'){
   if(typeof body.userId!=='string'||body.userId.length>150||typeof body.subscribed!=='boolean')return Response.json({error:'Choose a user and newsletter preference.'},{status:400});
   const target=await db.select().from(learnerProfiles).where(eq(learnerProfiles.userId,body.userId)).get();if(!target)return Response.json({error:'User not found.'},{status:404});
   await db.update(learnerProfiles).set({newsletterConsent:body.subscribed?1:0,newsletterConsentAt:now,updatedAt:now}).where(eq(learnerProfiles.userId,target.userId));
