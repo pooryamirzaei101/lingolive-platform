@@ -28,6 +28,7 @@ jobs:
           ssh -o BatchMode=yes root@213.176.21.246 <<'EOF'
             set -euo pipefail
             cd /var/www/lingolive-platform
+            git checkout main
             git pull --ff-only origin main
 
             docker compose build app
