@@ -16,9 +16,16 @@ function equivalent(left:URL,right:URL){
  return loopback(left.hostname)&&loopback(right.hostname)&&left.protocol===right.protocol&&left.port===right.port;
 }
 
+function forwardedOrigin(request:Request){
+ const host=request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+ const protocol=request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+ if(!host||!['http','https'].includes(protocol||''))return null;
+ return parsedOrigin(`${protocol}://${host}`);
+}
+
 export function sameRequestOrigin(request:Request){
  const supplied=parsedOrigin(request.headers.get('origin')||'');
  if(!supplied)return false;
- const candidates=[new URL(request.url),process.env.APP_ORIGIN&&parsedOrigin(process.env.APP_ORIGIN)].filter(Boolean) as URL[];
+ const candidates=[new URL(request.url),forwardedOrigin(request),process.env.APP_ORIGIN&&parsedOrigin(process.env.APP_ORIGIN)].filter(Boolean) as URL[];
  return candidates.some(candidate=>equivalent(supplied,candidate));
 }
