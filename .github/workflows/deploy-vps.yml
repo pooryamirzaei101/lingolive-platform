@@ -21,13 +21,13 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H 213.176.28.140 >> ~/.ssh/known_hosts
+          ssh-keyscan -H 213.176.21.246 >> ~/.ssh/known_hosts
 
       - name: Update and verify LingoLive
         run: |
-          ssh -o BatchMode=yes root@213.176.28.140 <<'EOF'
+          ssh -o BatchMode=yes root@213.176.21.246 <<'EOF'
             set -euo pipefail
-            cd /opt/lingolive
+            cd /var/www/lingolive-platform
             git pull --ff-only origin main
 
             docker compose build app
@@ -56,7 +56,7 @@ jobs:
             curl --fail --silent --show-error --max-time 20 -H 'Host: lingolive101.com' http://127.0.0.1/ >/dev/null
 
             resolved_ip=$(getent ahostsv4 lingolive101.com | awk 'NR==1 {print $1}')
-            if [ "$resolved_ip" = "213.176.28.140" ] && command -v certbot >/dev/null 2>&1; then
+            if [ "$resolved_ip" = "213.176.21.246" ] && command -v certbot >/dev/null 2>&1; then
               certbot --nginx --non-interactive --agree-tos --register-unsafely-without-email --redirect -d lingolive101.com
               curl --fail --silent --show-error --max-time 30 https://lingolive101.com/ >/dev/null
             else
