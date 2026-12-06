@@ -1,27 +1,69 @@
 {
-  "version": "7",
-  "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1792794996471,
-      "tag": "0000_cloudy_captain_america",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1792794996472,
-      "tag": "0001_lock_down_public_tables",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1792794996473,
-      "tag": "0002_unified_media",
-      "breakpoints": true
-    }
-  ]
+    "version":  "7",
+    "dialect":  "postgresql",
+    "entries":  [
+                    {
+                        "idx":  0,
+                        "version":  "7",
+                        "when":  1792794996471,
+                        "tag":  "0000_cloudy_captain_america",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  1,
+                        "version":  "7",
+                        "when":  1792794996472,
+                        "tag":  "0001_lock_down_public_tables",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  2,
+                        "version":  "7",
+                        "when":  1792794996473,
+                        "tag":  "0002_unified_media",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  3,
+                        "version":  "7",
+                        "when":  1792794996474,
+                        "tag":  "0003_support_inbox",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  4,
+                        "version":  "7",
+                        "when":  1792794996475,
+                        "tag":  "0004_newsletters",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  5,
+                        "version":  "7",
+                        "when":  1792794996476,
+                        "tag":  "0005_news_posts",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  6,
+                        "version":  "7",
+                        "when":  1792794996477,
+                        "tag":  "0006_payment_gateways",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  7,
+                        "version":  "7",
+                        "when":  1792794996478,
+                        "tag":  "0007_deepl_default",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  8,
+                        "version":  "7",
+                        "when":  1792794996479,
+                        "tag":  "0008_bitpay_and_card_images",
+                        "breakpoints":  true
+                    }
+                ]
 }
