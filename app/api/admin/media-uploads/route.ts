@@ -4,8 +4,8 @@ import { isAdmin } from "@/lib/admin";
 
 const MAX_BYTES=100_000_000;
 const PART_BYTES=8*1024*1024;
-const types={video:new Set<string>(videoTypes),audio:new Set<string>(audioTypes),document:new Set<string>(["application/pdf"])};
-const keyPattern=/^staged\/(video|audio|document)\/[0-9a-f-]{36}$/i;
+const types={video:new Set<string>(videoTypes),audio:new Set<string>(audioTypes),document:new Set<string>(["application/pdf"]),image:new Set<string>(["image/jpeg","image/png","image/webp"])};
+const keyPattern=/^staged\/(video|audio|document|image)\/[0-9a-f-]{36}$/i;
 const invalid=(message:string)=>Response.json({error:message},{status:400});
 // R2 upload IDs are opaque and can be substantially longer than a local
 // emulator's ID. Keep a generous URL bound without rejecting valid sessions.
@@ -21,9 +21,9 @@ export async function POST(request:Request){
       if(object.size>MAX_BYTES){await getMediaBucket().delete(key);return invalid("The file is larger than 100 MB.")}
       return Response.json({key,size:object.size});
     }
-    const data=await request.json() as {kind?:"video"|"audio"|"document";mimeType?:string;size?:number};
+    const data=await request.json() as {kind?:"video"|"audio"|"document"|"image";mimeType?:string;size?:number};
     const kind=data.kind;
-    if((kind!=="video"&&kind!=="audio"&&kind!=="document")||!data.mimeType||!types[kind].has(data.mimeType)||typeof data.size!=="number"||!Number.isInteger(data.size)||data.size<=0||data.size>MAX_BYTES)return invalid("Choose a supported audio, video, or PDF file up to 100 MB.");
+    if((kind!=="video"&&kind!=="audio"&&kind!=="document"&&kind!=="image")||!data.mimeType||!types[kind].has(data.mimeType)||typeof data.size!=="number"||!Number.isInteger(data.size)||data.size<=0||data.size>(kind==="image"?8*1024*1024:MAX_BYTES))return invalid("Choose a supported audio, video, or PDF file up to 100 MB.");
     const newKey=`staged/${kind}/${crypto.randomUUID()}`;
     const upload=await getMediaBucket().createMultipartUpload(newKey,{httpMetadata:{contentType:data.mimeType}});
     return Response.json({key:newKey,uploadId:upload.uploadId,partSize:PART_BYTES});
@@ -44,3 +44,4 @@ export async function DELETE(request:Request){
   if(!await isAdmin())return Response.json({error:"Not authorized"},{status:403});
   try{const {url,key,uploadId,valid}=target(request);if(!keyPattern.test(key))return invalid("Invalid upload session.");if(url.searchParams.get("action")==="abort"){if(!valid)return invalid("Invalid upload session.");await getMediaBucket().resumeMultipartUpload(key,uploadId).abort()}else await getMediaBucket().delete(key);return Response.json({ok:true})}catch{return Response.json({error:"Could not discard the upload."},{status:500})}
 }
+

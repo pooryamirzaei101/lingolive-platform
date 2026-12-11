@@ -1,6 +1,6 @@
 import {audioUploadMime,podcastMime} from "@/lib/podcast-media";
-export async function uploadAdminMedia(file:File,kind:"audio"|"video"|"document",progress:(message:string)=>void){
-  if(!file.size||file.size>100_000_000)throw new Error("Choose a file up to 100 MB.");
+export async function uploadAdminMedia(file:File,kind:"audio"|"video"|"document"|"image",progress:(message:string)=>void){
+  if(!file.size||file.size>(kind==="image"?8_000_000:100_000_000))throw new Error(kind==="image"?"Choose an image up to 8 MB.":"Choose a file up to 100 MB.");
   if(kind==="document"&&(!file.name.toLowerCase().endsWith(".pdf")||(file.type&&file.type!=="application/pdf")))throw new Error("Choose a PDF file up to 100 MB.");
   const start=await fetch("/api/admin/media-uploads",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,mimeType:kind==="document"&&file.name.toLowerCase().endsWith(".pdf")?"application/pdf":kind==="audio"?audioUploadMime(file):podcastMime(file)||file.type,size:file.size})});
   const session=await start.json() as {error?:string;key?:string;uploadId?:string;partSize?:number};
@@ -41,3 +41,4 @@ export async function prepareAdminMedia(form:HTMLFormElement,field:"video"|"audi
   body.delete(field);
   return {body,key};
 }
+
